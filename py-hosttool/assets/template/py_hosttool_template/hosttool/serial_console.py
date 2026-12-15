@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from .config import APP_NAME, APP_VERSION, DEFAULT_BAUDRATE
 from .serial_worker import SerialSettings, SerialWorker, available_ports
 from .theme import COLORS
+from .widgets import DropdownComboBox, PortComboBox, StableSpinBox
 from .window_chrome import FramelessWindow, WindowGroup
 
 
@@ -64,16 +65,6 @@ def format_hex(data: bytes) -> str:
     return data.hex(" ").upper()
 
 
-class PortComboBox(QComboBox):
-    def __init__(self, refresh_callback, parent=None) -> None:
-        super().__init__(parent)
-        self._refresh_callback = refresh_callback
-
-    def showPopup(self) -> None:
-        self._refresh_callback()
-        super().showPopup()
-
-
 class SerialConsolePanel(QWidget):
     status_changed = Signal(str)
     counts_changed = Signal(int, int, int)
@@ -91,6 +82,10 @@ class SerialConsolePanel(QWidget):
         self.worker.start()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._periodic_send)
+        self._resize_timer = QTimer(self)
+        self._resize_timer.setSingleShot(True)
+        self._resize_timer.setInterval(50)
+        self._resize_timer.timeout.connect(self._rerender_log)
         self.rx_count = self.tx_count = self.tx_operation_count = 0
         self._connected = False
         self._last_settings: SerialSettings | None = None
@@ -160,15 +155,15 @@ class SerialConsolePanel(QWidget):
         form.setHorizontalSpacing(6)
         form.setVerticalSpacing(3)
         self.port = PortComboBox(self.refresh_ports)
-        self.baud = QComboBox()
+        self.baud = DropdownComboBox()
         self.baud.addItems([str(value) for value in (
             9600, 19200, 38400, 57600, 115200, 230400, 460800, 500000,
             921600, 1000000, 1500000, 2000000, 3000000,
         )])
         self.baud.setCurrentText(str(DEFAULT_BAUDRATE))
-        self.databits = QComboBox(); self.databits.addItems(["8", "7", "6", "5"])
-        self.stopbits = QComboBox(); self.stopbits.addItems(["1", "1.5", "2"])
-        self.parity = QComboBox(); self.parity.addItems(["NONE", "ODD", "EVEN"])
+        self.databits = DropdownComboBox(); self.databits.addItems(["8", "7", "6", "5"])
+        self.stopbits = DropdownComboBox(); self.stopbits.addItems(["1", "1.5", "2"])
+        self.parity = DropdownComboBox(); self.parity.addItems(["NONE", "ODD", "EVEN"])
         self.flow = QCheckBox("启用硬件流控")
         for label, widget in (("串口", self.port), ("波特率", self.baud),
                               ("数据位", self.databits), ("停止位", self.stopbits),
@@ -216,7 +211,7 @@ class SerialConsolePanel(QWidget):
         row = QHBoxLayout(); row.addWidget(self.tx_ascii); row.addWidget(self.tx_hex); row.addStretch(1)
         transmit_layout.addLayout(row)
         self.periodic = QCheckBox("周期发送")
-        self.period_ms = QSpinBox(); self.period_ms.setRange(1, 3600000); self.period_ms.setValue(1000)
+        self.period_ms = StableSpinBox(); self.period_ms.setRange(1, 3600000); self.period_ms.setValue(1000)
         self.period_ms.setMaximumWidth(90)
         periodic_row = QHBoxLayout()
         periodic_row.addWidget(self.periodic); periodic_row.addWidget(self.period_ms)
@@ -463,7 +458,7 @@ class SerialConsolePanel(QWidget):
             "WARN": COLORS["warning"],
             "INFO": LOG_INFO_COLOR,
         }.get(kind, COLORS["text"])
-        cursor = self.log_view.textCursor()
+        cursor = QTextCursor(self.log_view.document())
         cursor.movePosition(QTextCursor.MoveOperation.End)
         header_format = QTextCharFormat()
         data_format = QTextCharFormat()
@@ -474,7 +469,6 @@ class SerialConsolePanel(QWidget):
             cursor.insertText(f"{self._format_hex_frame(raw_data)}\n\n", data_format)
         else:
             self._insert_status_text(cursor, f"{text}\n\n", data_format)
-        self.log_view.setTextCursor(cursor)
 
     def _rerender_log(self) -> None:
         if not self._log_entries:
@@ -491,7 +485,7 @@ class SerialConsolePanel(QWidget):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if self._log_entries:
-            QTimer.singleShot(0, self._rerender_log)
+            self._resize_timer.start()
 
     def clear_log(self) -> None:
         self._log_entries.clear()

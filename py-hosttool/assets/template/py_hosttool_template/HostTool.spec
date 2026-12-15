@@ -1,22 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Controlled Windows onedir build for {{APP_NAME}}."""
+"""Controlled Windows onedir build for {{APP_NAME}}.
 
-from PyInstaller.building.datastruct import TOC
-
+只声明项目真实依赖；不要改成 collect_all("PySide6")，也不要盲目添加
+hiddenimports。onedir 先通过 isolated smoke，再决定是否交付 onefile。
+"""
 
 a = Analysis(
     ["main.py"],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[("hosttool/data", "hosttool/data")],
     hiddenimports=["serial.tools.list_ports"],
     hookspath=[],
     excludes=[],
 )
-
-# Add only environment-specific conflict filters that have been reproduced and
-# documented. Do not replace this with collect_all("PySide6").
-a.binaries = TOC(entry for entry in a.binaries)
 
 pyz = PYZ(a.pure)
 exe = EXE(
@@ -25,7 +22,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="{{EXE_NAME}}",
-    console=False,
+    console=True,
 )
 
 coll = COLLECT(
@@ -33,6 +30,6 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     name="{{EXE_NAME}}",
 )

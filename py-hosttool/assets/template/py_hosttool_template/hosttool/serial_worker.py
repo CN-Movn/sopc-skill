@@ -141,6 +141,7 @@ class SerialWorker(QThread):
                 except Exception as exc:
                     self.error.emit(f"打开串口失败：{exc}")
                     self._close()
+                    self.closed.emit()
 
         for _ in range(SEND_BATCH_SIZE):
             if self._stop.is_set():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a host-tool project from the starter template.
+"""Create a host-tool project from the starter template (mode A or mode B).
 
 The bootstrapper deliberately stages a project before replacing the target.
 That keeps an existing generated project intact when input validation or
@@ -10,17 +10,19 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import re
 import shutil
 import sys
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = SKILL_ROOT / "assets" / "template" / "py_hosttool_template"
-TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".spec", ".gitignore"}
+TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".cmd", ".spec", ".gitignore"}
 GENERATED_MARKER = ".py-hosttool-generated"
 GENERATED_MARKER_CONTENT = "py-hosttool bootstrap project v1\n"
 MAX_IDENTITY_LENGTH = 128
@@ -114,29 +116,56 @@ def _new_sibling_path(destination: Path, label: str) -> Path:
     return destination.parent / f".{destination.name}.bootstrap-{label}-{uuid.uuid4().hex}"
 
 
+def _rename_directory(source: Path, target: Path) -> None:
+    """Rename a directory on Windows.
+
+    os.replace()/Path.replace() pass MOVEFILE_REPLACE_EXISTING, which Windows
+    rejects for directories with AccessDenied. os.rename() maps to a plain
+    MoveFileEx and is the correct primitive here; callers guarantee target does
+    not exist.
+    """
+    if target.exists():
+        raise FileExistsError(str(target))
+    # Windows 上杀毒软件/索引服务可能短暂持有新建目录句柄，导致 rename 返回
+    # AccessDenied。先做短重试，仍失败再退回 shutil.move（复制后删除）。
+    last_error: OSError | None = None
+    for attempt in range(6):
+        try:
+            os.rename(source, target)
+            return
+        except OSError as exc:
+            last_error = exc
+            time.sleep(0.05 * (attempt + 1))
+    try:
+        shutil.move(str(source), str(target))
+    except OSError:
+        assert last_error is not None
+        raise last_error
+
+
 def _commit_staged_project(staging: Path, destination: Path, force: bool) -> None:
     """Atomically-ish replace the destination while retaining rollback ability."""
     if not destination.exists():
-        staging.replace(destination)
+        _rename_directory(staging, destination)
         return
 
     if not force:
         # The only existing destination accepted without --force is empty.
         destination.rmdir()
         try:
-            staging.replace(destination)
+            _rename_directory(staging, destination)
         except OSError:
             destination.mkdir()
             raise
         return
 
     backup = _new_sibling_path(destination, "backup")
-    destination.replace(backup)
+    _rename_directory(destination, backup)
     try:
-        staging.replace(destination)
+        _rename_directory(staging, destination)
     except OSError:
         if not destination.exists() and backup.exists():
-            backup.replace(destination)
+            _rename_directory(backup, destination)
         raise
     shutil.rmtree(backup, ignore_errors=True)
 
@@ -157,7 +186,12 @@ def main() -> int:
         type=_positive_baudrate,
         help="initial UI baudrate; must be verified against the target device",
     )
-    parser.add_argument("--layout", choices=("workbench", "dashboard"), default="workbench")
+    parser.add_argument(
+        "--layout",
+        choices=("workbench", "toolbox"),
+        default="workbench",
+        help="workbench=模式A多页签工作台；toolbox=模式B单窗体智能工具台",
+    )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
@@ -206,7 +240,7 @@ def main() -> int:
         return 1
 
     print(f"Created {args.app_name} {args.version} at {destination}")
-    print(f"Layout: {args.layout}")
+    print(f"Layout: {args.layout} ({'workbench / mode A' if args.layout == 'workbench' else 'toolbox / mode B'})")
     print(f"Initial baudrate: {args.baudrate} (verify against the target device)")
     return 0
 

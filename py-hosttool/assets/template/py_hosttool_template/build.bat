@@ -9,6 +9,6 @@ if exist "release" rmdir /s /q "release"
 "%PYTHON_EXE%" -m PyInstaller --noconfirm --clean --distpath "release" --workpath "build" HostTool.spec
 if errorlevel 1 exit /b 1
 if not exist "release\{{EXE_NAME}}\{{EXE_NAME}}.exe" exit /b 1
-"release\{{EXE_NAME}}\{{EXE_NAME}}.exe" --smoke-test
+"%PYTHON_EXE%" verification\smoke_release.py --exe "release\{{EXE_NAME}}\{{EXE_NAME}}.exe"
 if errorlevel 1 exit /b 1
 endlocal

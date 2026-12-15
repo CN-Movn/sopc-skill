@@ -1,78 +1,163 @@
 ---
 name: py-hosttool
-description: "Build, refactor, review, test, and package PySide6 desktop host tools for FPGA, SoPC, embedded-board, and serial/protocol workflows. Use when Codex should create a Python control/debug application with reusable Windows chrome, dashboard or protocol-workbench layouts, threaded transport I/O, protocol parsing, diagnostics, bounded recording/replay, automated workflows, pytest coverage, or PyInstaller delivery."
+description: Build or upgrade PySide6 desktop host tools for FPGA, SoPC, embedded boards and serial/CAN/protocol workflows. Use when creating a telemetry, control or debug application that needs the locked multi-tab workbench skeleton, status summary strip, pixel-grid tables, 120-cycle waveform windows, threaded transport, command parameter tables with JSON templates, bounded traffic logs, or PyInstaller delivery. Do not use for pure data analysis, web or CLI tools, or RTL/Verilog design.
 ---
 
 # Python 上位机开发 Skill
 
-本 skill 用于指导 coding agent / Codex 创建、改造、审核和交付 PySide6 上位机。其设计基线来自多项工程资产：
+面向 FPGA / SoPC / 嵌入式板卡的 PySide6 桌面上位机。模式 A（多页签测控工作台）是
+**可直接克隆的黄金骨架**：布局锁定，新项目只替换 5 个协议/传输槽位。模式 B 用于工程
+扫描、镜像打包、离线分析等单窗体工具。只提炼通用架构与交互，业务协议、厂家 DLL、
+现场日志和本机构建产物不进入 skill（来源见 `assets/reference_projects/SOURCE_PROVENANCE.md`）。
 
-- `ArqMinSystem_v1.1`：设备连接、配置控制、一键流程、节点诊断、性能监测、操作/诊断日志；
-- `MasterController_v1.4`：协议帧生成与解析、通用串口工作台、子串口窗口、彩色日志、周期发送、Windows 单文件打包。
-- 一个经过通用化过滤的 CAN 上位机：有界记录/回放、transport 生命周期、模拟后端、请求隔离和分层交付验证。业务协议、字段、厂家 SDK、现场数据和构建产物不进入 skill。
+## 一、选择信息架构
 
-目标不是机械复制两个旧工程，而是提炼其稳定架构、视觉语言和可复用资产，使新上位机可以快速起步并保持一致体验。
+~~~text
+是否存在"设备连接 + 周期采集 + 随时下发"的主循环？
+├─ 是 → 模式 A：多页签测控工作台（黄金骨架，直接克隆）
+└─ 否 → 输入是工程/镜像/离线数据，产出是文件或报告？
+          ├─ 是 → 模式 B：单窗体智能工具台
+          └─ 否 → 仅串口收发时用单窗串口控制台（模式 B 特例）
+~~~
 
-## Core Workflow
+| 判据 | 模式 A | 模式 B |
+|---|---|---|
+| 主要对象 | 在线设备与通道 | 文件、工程目录、外部工具链 |
+| 交互节奏 | 长连接、周期采集、随时下发 | 一次性任务、批处理、可取消 |
+| 信息密度 | 摘要条 + 表格 + 收发记录 + 状态栏 | 默认只暴露核心操作 |
+| 典型窗口 | 1500×920，左工作区 68% / 右记录 32% | 1000×820，四段式纵向 |
 
-1. **先确认事实**：协议、帧格式、串口参数、寄存器表、刷新周期、设备数量、目标平台和交付方式不明确时，不要自行补关键字段。
-2. **选择信息架构**：
-   - 设备诊断/控制型工具优先采用 `instrument-dashboard`；
-   - 指令生成/解析/串口调试型工具优先采用 `protocol-workbench`；
-   - 纯串口或多串口工具复用 `serial-console` 与子窗口模式。
-3. **先搭稳定外壳**：复用无边框窗口、自定义标题栏、窗口置顶、原生拖动、双击最大化和 Windows 边缘缩放。
-4. **分离业务层**：GUI、串口线程、协议编解码、请求客户端、服务/工作流、数据模型、诊断规则分别放置，不把所有逻辑堆进一个窗口类。
-5. **复用通用资产**：优先从 `assets/template/` 起步；需要追溯成熟实现时再查看 `assets/reference_projects/`。
-6. **替换业务协议**：可以复用通道、日志、布局和状态管理，不得机械沿用 ARQ/MCP/主控协议、寄存器或业务提示语。
-7. **验证再交付**：至少完成静态编译、协议单测、窗口 offscreen smoke test、断连/重连与关闭路径检查；只有实际运行过的项目才可声称通过。
-8. **最后打包**：使用受控的 PyInstaller spec；不要用无差别 `collect_all()`，不要把构建缓存或 EXE 放回 skill。
+## 二、模式 A 黄金骨架（锁定）
 
-模板是可运行的 UI、串口和窗口外壳，不是带有真实协议、寄存器表、业务流程或设备联调能力的成品。生成项目必须把用户提供的协议/寄存器事实接入明确的 transport、protocol、client 和业务层，并为所选布局补齐真实连接状态与错误恢复。
+~~~text
+┌──────────────────────── 自定义标题栏 ────────────────────────┐
+│ ┌──────────── 左主工作区 66%~68% ────────────┐ ┌ 右 32%~34% ┐ │
+│ │ 设备连接（双行紧凑）                        │ │ 收发记录   │ │
+│ │ 状态摘要条 SummaryStrip（6~8 项单行卡片）   │ │ 自动滚动   │ │
+│ │ ┌ 遥测监视 │ 遥控指令 │ 原始报文 │ 任务日志 ┐│ │ 暂停/清空  │ │
+│ │ │ 左操作栏 250 + 右遥测表                  ││ │ 导出/目录  │ │
+│ │ │ 指令列表 + 参数表 + 预览 + 结果          ││ │ 过滤设置   │ │
+│ │ └──────────────────────────────────────────┘│ │            │ │
+│ └─────────────────────────────────────────────┘ └────────────┘ │
+│ 状态栏：版本 | 状态 | RX | TX | 帧数 | generation               │
+└───────────────────────────────────────────────────────────────┘
+~~~
 
-## Hard Rules
+**锁定骨架层**（直接复用，禁止重排布局或删减功能）：
 
-- 保持现有设计语言，除非用户明确要求更换风格。
-- 标题栏按钮必须使用矢量绘制或稳定图标资源，不依赖系统字体中的“— □ ×”字形。
-- 无边框窗口必须保留拖动、双击最大化、最大化/还原图标切换和 Windows 四边四角缩放。
-- 切换 `WindowStaysOnTopHint` 后必须恢复可见性与窗口状态；多串口窗口需要统一置顶状态时，使用共享窗口组。
-- GUI 线程不得直接执行阻塞串口读写、长轮询、sleep 或大批量协议处理。
-- 串口对象只允许由串口工作线程持有；GUI 通过线程安全命令队列和 Qt signals 交互。
-- 协议流必须处理分段、粘包、噪声前缀、CRC/checksum 错误和剩余缓存，不能假设一次 `read()` 等于一帧。
-- 周期刷新、周期发送和自动流程必须有取消/停止路径；断连时清除 busy、timer、pending request 和差分基线。
-- 协议实现必须以用户确认的协议文档/寄存器来源为 source of truth，并以固定 golden vectors 锁定长度语义、字节序和 CRC/checksum 变体；不能从来源工程猜测字段。
-- 传输层 API 接受发送只代表驱动或通道接受；除非协议和实测证据确认，不得把它显示成对端解析成功、设备状态已更新或业务操作完成。
-- 自动重试只允许用于明确幂等的请求，或协议提供了去重/幂等键；写寄存器、脉冲和其他不可幂等命令不得因超时自动重放。
-- 可能跨连接或取消边界晚到的 client/service/workflow 回调必须携带并校验 generation；布尔 `connected` 不能单独用来接收旧连接的数据。
-- 计数器差分必须考虑回绕、硬件清零和操作后重新建基线，不能制造虚假吞吐尖峰。
-- 写寄存器必须依据访问属性和写掩码建立白名单，RO/保留位/脉冲寄存器不能被通用写入口误写。
-- 日志同时服务“现场操作”和“问题复盘”：保留时间戳、方向、原始数据、语义结果、错误原因与导出能力。
-- 可复现的数据链路应具备后台有界记录、无损原始 bytes 和按方向的只读回放；记录队列过载必须显式报告，不能静默丢数据。
-- 不把 `release/`、`build/`、`dist/`、`.pytest_cache/`、`__pycache__/`、EXE、日志和用户环境绝对路径打包进 skill。
-- 不声称未实际执行的 GUI、串口、设备联调或 PyInstaller 打包已验证通过。
-- 不因复用模板而保留旧项目名称、版本号、设备名、默认路径、协议字段或 ARQ 专有文本。
+| 模块 | 职责 |
+|---|---|
+| `main_window.py` | 双行连接框、摘要条、页签、收发记录、状态栏装配 |
+| `window_chrome.py` / `theme.py` / `table_view.py` | 无边框外壳、工业令牌、1 物理像素表格 |
+| `widgets.py` | `SummaryStrip`、状态灯、摘要卡、折叠区 |
+| `telemetry_page.py` | 左操作栏 250 px（快照/判据/分组/波形）+ 右遥测表 |
+| `command_page.py` | 指令列表 + 参数表 + 报文预览 + 结果卡 + JSON 模板 |
+| `raw_page.py` / `traffic_panel.py` | 原始报文调试；收发记录过滤/导出/目录 |
+| `telemetry_groups.py` / `dialogs.py` | 自定义显示分组、异常判据弹窗 |
+| `telemetry_history.py` / `telemetry_plot_window.py` | 120 周期历史与波形窗 |
+| `settings_store.py` | `QSaveFile` 原子配置 |
 
-## Design Baseline
+**协议替换槽位**（新项目只改这 5 个文件）：
 
-默认视觉基线是 Windows 浅色工业仪表风格、信息密集但可读、布局可缩放；具体颜色、字体、尺寸和窗口行为以 `references/ui_design_language.md`、`references/window_chrome.md` 和 `references/layout_patterns.md` 为单一详细来源，避免在本入口复制精确常量。布局应使用 `QSplitter`、最小/固定宽度和 stretch factor，不用大量绝对坐标。
+| 槽位 | 必须保留的接口 |
+|---|---|
+| `protocol.py` | `Frame`、`encode_frame`、`FrameParser.feed`、CRC |
+| `telemetry.py` | `TelemetryField`、`Reading`、`decode`、`SUMMARY_METRICS`、`DEFAULT_GROUPS` |
+| `commands.py` | `CommandSpec`、`ParamSpec`、`validate`、`build_payload` |
+| `transport.py` | open/close/send/shutdown + 带 `generation` 的 signals |
+| `simulator.py` | 确定性遥测/应答帧（`--demo` 与 offscreen 测试） |
 
-## Reference Routing
+**标准工作流**：
 
-- 整体视觉、颜色、字体、尺寸和交互：`references/ui_design_language.md`。
-- 自定义标题栏、置顶、拖动、最大化和边缘缩放：`references/window_chrome.md`。
-- 两类主布局与子串口窗口：`references/layout_patterns.md`。
-- 串口线程、端口刷新、ASCII/HEX、周期发送和彩色日志：`references/serial_logging.md`。
-- GUI/协议/服务/工作流/模型的分层：`references/architecture_workflow.md`。
-- 哪些资产可直接复用、哪些必须替换：`references/reuse_boundaries.md`。
-- 测试、静态检查、PyInstaller 和交付边界：`references/verification_and_delivery.md`。
-- CAN 上位机沉淀出的通用协议、记录回放、模拟 transport 和分层验收模式：`references/can_hosttool_patterns.md`。
-- 模板、示例、原始工程资产索引：`references/asset_catalog.md`。
-- 开工前需要向用户确认的关键事实：`review_questions.md`。
+1. `bootstrap_project.py <目录> --layout workbench --baudrate ...` 克隆骨架；
+2. 只按新协议重写 5 个槽位，字段 `key` 保持稳定；
+3. 在 `telemetry.py` 绑定 `SUMMARY_METRICS`（6~8 项）与 `DEFAULT_GROUPS`；
+4. 跑 pytest（协议向量、槽位单测、offscreen 骨架 GUI 冒烟）；
+5. 渲染 offscreen 截图核对布局比例、摘要条、参数表与波形窗。
 
-按当前任务只阅读相关 reference；`SKILL.md` 保留共享约束和路由，具体契约与检查项以对应 reference 为准。
+固定交互细节、区域规则与 10 条 Anti-Patterns 见
+`references/layout_patterns.md`；视觉令牌见 `references/ui_design_language.md`。
 
-## Asset Routing
+## 三、设计语言与高价值能力
 
-- 新项目优先从 `assets/template/py_hosttool_template/` 复制。
-- 使用 `scripts/bootstrap_project.py` 可生成重命名后的新工程骨架。
-- `assets/reference_projects/` 是两个来源工程的清理版源码，只用于查阅、对照和定点复用。
-- 任何从来源工程复制的业务模块，都必须先执行“名称、协议、路径、版本、默认参数”残留检查。
+- **高对比浅色工业风**：画布 `#f4f6f8`、标题栏 `#eef2f6`、卡片 `#ffffff`、
+  边框 `#7d8fa3`、强调蓝 `#0b57d0`、正文 `#11161d`；不用低对比灰字与装饰性渐变。
+- **无边框窗口 + 置顶组**：矢量标题栏、原生拖动/四角缩放、`WindowGroup` 同步副窗。
+- **附着式页签 + PixelGrid**：2 px 主题蓝顶边、选中页签盖缝；1 物理像素网格线。
+- **摘要优先 + 渐进式披露**：模式 A 先给摘要条，细节进页签；模式 B 默认折叠高级参数。
+- **120 周期原生波形**：自适应量程、悬停读数、异常高亮、双向拖拽排序并持久化。
+- **数据驱动遥测**：字段/公式/分组/判据由数据定义，严格区分"未采集/陈旧"与"硬件故障"。
+
+## 四、并发与安全铁律
+
+- GUI 线程零阻塞；传输句柄只由工作线程持有，GUI 只发命令、收 signals。
+- 每个接口独立线程、独立状态、独立 `generation`；切页签不中断后台传输。
+- 断连顺序：停定时器 → 撤销在途请求 → 提升 `generation` → 清 pending/基线 → 更新指示灯。
+- "传输层已发送" ≠ "对端执行成功"；结果卡与状态栏必须以 ACK/回读为准。
+- 非幂等命令单次下发，禁止超时自动重发；只有明确幂等的读请求可有限重试。
+- 高危操作前置检查，失败要给出原因；记录队列满必须显式报告。
+- 配置用 `QSaveFile` 原子写入，失败显示错误；默认值不含本机绝对路径。
+
+## 五、验证与交付
+
+1. 纯函数单测：协议 golden vectors、遥测解码、指令编码、历史缓存、设置迁移；
+2. transport/worker 测试：超时、失败收敛、取消、关闭；
+3. `QT_QPA_PLATFORM=offscreen` GUI smoke：两种布局构造、切页签、开副窗、关窗；
+4. `--demo` 无硬件演示（不打开任何物理设备）；
+5. 受控 PyInstaller 构建（先 onedir）；
+6. `verification/smoke_release.py`：EXE 复制到独立空目录运行并断言
+   `frozen/exit_code/app_version/layout/workers_stopped`；
+7. 真实 Windows 手工检查（拖动、四角缩放、DPI 125%/150%、置顶）与授权设备联调。
+
+未执行的层级写"未验证"；详细清单见 `references/verification_and_delivery.md`。
+
+## 六、Hard Rules
+
+- 模式 A 必须从模板克隆；除 5 个槽位与摘要/分组绑定外，不得改动锁定布局。
+- 标题栏按钮矢量绘制；无边框窗口保留拖动、双击最大化、四角缩放与置顶状态恢复。
+- 表格网格线 1 物理像素；页签一体化附着；摘要条单行 6~8 项。
+- 遥测左操作栏、遥控参数表、分组管理、记录过滤/导出/目录功能不得删除。
+- 波形历史不少于 120 周期；坐标轴不得出现 `-0` 或重复零刻度。
+- GUI 线程不得执行阻塞 I/O、sleep、批量解析或子进程等待。
+- 协议流必须处理半帧、粘包、噪声、CRC 错误与剩余缓存。
+- 所有异步结果带 `generation`；布尔 `connected` 不能单独接收旧连接数据。
+- 写寄存器按访问属性与写掩码建立白名单；RO/保留/脉冲寄存器不得误写。
+- 日志保留时间戳、方向、原始数据、语义结果与错误原因，并支持导出。
+- 识别失败时返回空候选并提示手动选择，不得用来源工程默认值填空。
+- 不把构建产物、缓存、EXE/DLL、日志、用户配置或本机路径带进 skill。
+- 不声称未实际执行的 GUI、串口、设备联调或打包已经通过。
+
+## 七、Reference Routing
+
+| 需要决定的事 | 读这里 |
+|---|---|
+| 颜色、字体、摘要条、页签、表格规范 | `references/ui_design_language.md` |
+| 标题栏、置顶组、拖动、最大化、边缘缩放 | `references/window_chrome.md` |
+| 模式 A 区域规则、Anti-Patterns、模式 B 布局 | `references/layout_patterns.md` |
+| 120 周期波形、字段/分组、stale、导出 | `references/telemetry_and_plotting.md` |
+| 串口参数、ASCII/HEX、周期发送、彩色日志 | `references/serial_logging.md` |
+| 分层、目录、线程/外部工具链、识别管线 | `references/architecture_workflow.md` |
+| 队列、generation、超时分层、幂等、记录回放 | `references/concurrency_and_transport.md` |
+| 验证阶梯、打包、隔离 EXE 冒烟 | `references/verification_and_delivery.md` |
+| 可复用边界、必须替换项 | `references/reuse_boundaries.md` |
+| 模板/脚本/来源资产索引 | `references/asset_catalog.md` |
+
+开工前确认协议、通道、寄存器与交付方式：`review_questions.md`（先自动提取，再只问阻塞项）。
+
+## 八、Asset Routing
+
+- 新工程：`scripts/bootstrap_project.py <目录> --app-name ... --baudrate ... --layout workbench|toolbox`。
+- 模式 A 骨架：`assets/template/py_hosttool_template/`；模式 B：`toolbox_window.py`。
+- 模板是可运行外壳，不含项目协议；生成后按 source of truth 只重写 5 个槽位。
+
+## 九、完成定义
+
+- [ ] 模式 A 从模板克隆，未重排锁定区域；模式 B 使用四段式布局。
+- [ ] 5 个槽位按 source of truth 重写，并有 golden vectors。
+- [ ] 摘要条 6~8 项绑定完成，异常/陈旧状态正确。
+- [ ] 遥测分组/判据/快照、遥控参数表/模板、收发记录过滤/导出/目录可用。
+- [ ] 波形窗 120 周期、拖拽排序、持久化，无 `-0` 刻度。
+- [ ] 断连、停止、取消、关闭路径清理定时器、pending 与线程。
+- [ ] workbench/toolbox offscreen pytest 通过；`--demo` 不触碰真实设备。
+- [ ] onedir 构建 + 独立空目录 EXE 冒烟通过；onefile 另行验证。
+- [ ] 报告区分已执行与未执行的验证层级。

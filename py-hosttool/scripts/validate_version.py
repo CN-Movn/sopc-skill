@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+CACHE_DIRS = {"__pycache__", ".pytest_cache"}
 CURRENT_README = re.compile(
     r"^[ \t]*(?:Current release|Current Version)[ \t]*:[ \t]*v?([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
@@ -63,7 +64,7 @@ def validate(root: Path = ROOT) -> list[str]:
             errors.append(f"README.md cannot be read: {exc}")
         else:
             declared = CURRENT_README.findall(text)
-            if any(item != version for item in declared):
+            if declared != [version]:
                 errors.append("README.md current release does not match VERSION")
 
     manifest = root / "manifest.txt"
@@ -78,6 +79,7 @@ def validate(root: Path = ROOT) -> list[str]:
                 path.relative_to(root).as_posix()
                 for path in root.rglob("*")
                 if path.is_file()
+                and not any(part in CACHE_DIRS for part in path.parts)
             }
         except (OSError, UnicodeError) as exc:
             errors.append(f"manifest.txt cannot be read: {exc}")

@@ -1,1 +1,1 @@
-"""Reusable PySide6 host-tool shell."""
+"""Reusable PySide6 host-tool shell: chrome, tables, history, plotting, workers."""

@@ -38,7 +38,7 @@ class BootstrapProjectTests(unittest.TestCase):
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
     def test_generates_both_layouts_and_replaces_identity_and_baudrate(self) -> None:
-        for layout in ("workbench", "dashboard"):
+        for layout in ("workbench", "toolbox"):
             destination = self.temp_dir / layout
             result = self.run_bootstrap(
                 destination,
@@ -50,18 +50,18 @@ class BootstrapProjectTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((destination / ".py-hosttool-generated").is_file())
             config = (destination / "hosttool" / "config.py").read_text(encoding="utf-8")
-            self.assertIn("APP_NAME = 'Demo \"Lab\"'", config)
-            self.assertIn("APP_VERSION = '1.2.3'", config)
+            version_file = (destination / "hosttool" / "version.py").read_text(encoding="utf-8")
+            self.assertIn("APP_NAME = 'Demo \"Lab\"'", version_file)
+            self.assertIn("APP_VERSION = '1.2.3'", version_file)
             self.assertIn("DEFAULT_BAUDRATE = 921600", config)
             self.assertIn(f'DEFAULT_LAYOUT = "{layout}"', config)
             self.assertIn(
                 '"--smoke-test"',
                 (destination / "main.py").read_text(encoding="utf-8"),
             )
-            self.assertIn(
-                "--smoke-test",
-                (destination / "build.bat").read_text(encoding="utf-8"),
-            )
+            build_script = (destination / "build.bat").read_text(encoding="utf-8")
+            self.assertIn("verification\\smoke_release.py", build_script)
+            self.assertIn("PyInstaller", build_script)
             self.assert_generated_python_parses(destination)
 
     def test_empty_existing_destination_is_accepted(self) -> None:
@@ -113,8 +113,10 @@ class BootstrapProjectTests(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertFalse(user_file.exists())
         config = (destination / "hosttool" / "config.py").read_text(encoding="utf-8")
-        self.assertIn("APP_NAME = 'Second'", config)
-        self.assertIn("APP_VERSION = '2.0.0'", config)
+        version_file = (destination / "hosttool" / "version.py").read_text(encoding="utf-8")
+        self.assertIn("APP_NAME = 'Second'", version_file)
+        self.assertIn("APP_VERSION = '2.0.0'", version_file)
+        self.assertIn("DEFAULT_LAYOUT", config)
         self.assert_generated_python_parses(destination)
 
     def test_syntax_failure_cleans_staging_and_leaves_destination_absent(self) -> None:
