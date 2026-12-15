@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/RTL-Vivado%20%2F%20Verilog-2f855a?style=flat-square" alt="RTL">
   <img src="https://img.shields.io/badge/HostTool-PySide6-7b61ff?style=flat-square" alt="Host Tool">
   <img src="https://img.shields.io/badge/Agent-Codex-a35ac7?style=flat-square" alt="Agent">
-  <img src="https://img.shields.io/badge/Release-v0.1.5-555?style=flat-square" alt="Release">
+  <img src="https://img.shields.io/badge/Release-v0.2.0-555?style=flat-square" alt="Release">
 </p>
 
 <p>
@@ -40,12 +40,12 @@
 
 ## 🚀 当前 Skill
 
-本仓库当前统一发布版本为 **`0.1.5`**。
+本仓库当前统一发布版本为 **`0.2.0`**。
 
 | Skill | 版本 | 适用任务 | 主要资产 |
 | :--- | :---: | :--- | :--- |
-| [`rtl-style`](./rtl-style) | **0.1.5** | 创建、修改、重构或评审 AMD/Xilinx Vivado Verilog RTL | 中文注释合同、Timing by Construction、AMD UG901/UG906/UG949 方法、RTL 模板、静态 checker |
-| [`py-hosttool`](./py-hosttool) | **0.1.5** | 创建、改造、测试和打包 FPGA / SoPC / 嵌入式板卡 PySide6 上位机 | 无边框窗口、仪表盘/工作台布局、串口线程与日志、通用记录/回放、模板、参考工程、验证与打包规则 |
+| [`rtl-style`](./rtl-style) | **0.2.0** | 创建、修改、重构或评审 AMD/Xilinx Vivado Verilog RTL | 中文注释合同、Timing by Construction、AMD UG901/UG906/UG949 方法、RTL 模板、静态 checker |
+| [`py-hosttool`](./py-hosttool) | **0.2.0** | 创建、改造、测试和打包 FPGA / SoPC / 嵌入式板卡 PySide6 上位机 | 模式 A 黄金骨架（摘要条/遥测页/遥控参数表/收发记录）、5 个协议槽位、120 周期波形窗、像素网格表格、隔离 EXE 冒烟 |
 
 各 Skill 根目录的 `VERSION` 是当前版本的机器可读来源。根 README、Skill README 和 CHANGELOG 的一致性由仓库级脚本检查。
 
@@ -67,18 +67,18 @@
 
 ## 🖥️ py-hosttool
 
-[`py-hosttool`](./py-hosttool) 面向 FPGA / SoPC / 嵌入式板卡的 PySide6 上位机。设计输入来自多套实际工具，包括串口协议工作台、设备诊断仪表盘和带离线记录/回放机制的 CAN 上位机。
+[`py-hosttool`](./py-hosttool) 面向 FPGA / SoPC / 嵌入式板卡的 PySide6 上位机。0.2.0 起，
+**模式 A（多页签测控工作台）是可克隆的黄金骨架**：布局锁定，只替换协议槽位。
 
-- **成熟外壳**：无边框 Windows 标题栏、置顶、最大化/还原、拖动和边缘缩放。
-- **两类布局**：设备诊断仪表盘与协议/串口工作台。
-- **线程所有权的串口层**：GUI 不直接阻塞读写，串口句柄由 worker 持有，控制命令优先，队列有界。
-- **协议与恢复边界**：分段/粘包、CRC 参数、generation、超时、迟到响应和不可幂等命令不自动重发。
-- **通用记录/回放资产**：后台有界写入 JSONL + CSV，按方向回放，便于无设备复现问题。
-- **验证到交付**：协议 golden vectors、offscreen GUI smoke、断连/取消路径、onedir/frozen EXE 分层验收。
+- **锁定布局**：左工作区 66%~68% + 右侧全高收发记录 + 状态栏；双行紧凑连接框、
+  状态摘要条、附着式页签。
+- **遥测页**：左操作栏（快照/判据/自定义分组/波形）+ 右表（筛选/搜索/仅异常/冻结/导出）。
+- **遥控页**：指令列表 + 参数表格 + 报文预览 + 结果卡 + JSON 参数模板。
+- **收发记录**：自动滚动/暂停/清空/导出/打开目录/过滤，表格与文件日志共用规则。
+- **120 周期原生波形**：拖拽排序、持久化、防 `-0` 与重复刻度。
+- **5 个协议槽位**：protocol / telemetry / commands / transport / simulator，均带演示实现与单测。
 
-CAN 上位机只作为经过过滤的设计来源。仓库不包含其业务协议、CAN ID、遥测字段、厂家 SDK、设备序列号、现场日志、EXE 或构建产物。
-
----
+来源与排除边界见 `py-hosttool/assets/reference_projects/SOURCE_PROVENANCE.md`。
 
 ## 🧩 两个 Skill 如何组合
 
@@ -126,17 +126,20 @@ Use $rtl-style to review this AXI4-Stream scheduler and identify timing-by-const
 ```
 
 ```text
-Use $py-hosttool to build a PySide6 diagnostic application with the reusable serial worker, bounded capture recording and offscreen GUI smoke tests.
+Use $py-hosttool to build a PySide6 telemetry workbench with attached tabs, pixel-grid tables, a 120-cycle waveform window and offscreen GUI smoke tests.
 ```
 
 ## ✅ 验证与发布
 
-在仓库根目录检查两个 Skill 的版本元数据：
+在仓库根目录检查两个 Skill 的版本元数据与回归测试：
 
 ```powershell
 python scripts/validate_release_versions.py
-python -B -m unittest discover -s tests -v
+python -m pytest -q
 ```
+
+根目录 `pytest.ini` 只收集 `tests/`、`py-hosttool/scripts/tests` 和 `rtl-style/tests`，
+不会误收集 `assets/template` 下的模板测试或生成工程。
 
 分别验证两个 Skill：
 

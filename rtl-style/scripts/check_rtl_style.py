@@ -112,7 +112,7 @@ def mask_comments_and_strings(text: str) -> str:
     return "".join(output)
 
 
-def preceding_comment_window(text: str, module_offset: int, max_lines: int = 30) -> str:
+def preceding_comment_window(text: str, module_offset: int, max_lines: int = 60) -> str:
     """Return the nearest module header comment, allowing blank/directive lines."""
 
     prefix_lines = text[:module_offset].splitlines()
