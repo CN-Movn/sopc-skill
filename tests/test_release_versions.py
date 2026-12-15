@@ -15,9 +15,9 @@ SPEC.loader.exec_module(VALIDATOR)
 
 
 class ReleaseVersionTests(unittest.TestCase):
-    def make_release(self, root: Path, versions: tuple[str, str] = ("0.1.5", "0.1.5")) -> None:
+    def make_release(self, root: Path, versions: tuple[str, str] = ("0.2.0", "0.2.0")) -> None:
         root.mkdir(parents=True, exist_ok=True)
-        (root / "VERSION").write_text("0.1.5\n", encoding="utf-8")
+        (root / "VERSION").write_text("0.2.0\n", encoding="utf-8")
         rows = []
         for skill, version in zip(VALIDATOR.SKILLS, versions):
             directory = root / skill
@@ -25,7 +25,7 @@ class ReleaseVersionTests(unittest.TestCase):
             (directory / "VERSION").write_text(f"{version}\n", encoding="utf-8")
             (directory / "README.md").write_text(f"Current release: v{version}\n", encoding="utf-8")
             (directory / "CHANGELOG.md").write_text(
-                f"# Changelog\n\n## [{version}] - 2026-10-29\n", encoding="utf-8"
+                f"# Changelog\n\n## [{version}] - 2026-12-09\n", encoding="utf-8"
             )
             rows.append(f"| [`{skill}`](./{skill}) | **{version}** |")
         (root / "README.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
@@ -39,7 +39,7 @@ class ReleaseVersionTests(unittest.TestCase):
     def test_skill_version_mismatch_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            self.make_release(root, versions=("0.1.5", "0.1.4"))
+            self.make_release(root, versions=("0.2.0", "0.1.4"))
             errors = VALIDATOR.validate(root)
             self.assertIn("py-hosttool/VERSION does not match root VERSION", errors)
 
