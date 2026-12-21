@@ -162,3 +162,7 @@ python py-hosttool/scripts/validate_skill.py --strict
 - 业务协议、CRC 变体、字节序、寄存器权限和自动重试策略必须来自用户提供的 source of truth。
 - 设备日志、串口抓包、用户设置、凭据、构建目录、缓存和 EXE 不进入 Skill 仓库。
 - 静态 checker、模拟 transport 和 offscreen smoke 不能替代真实设备联调或真实 Windows 交付验证。
+
+## License
+
+[MIT-NC](LICENSE) applies to original CN-Movn material. Commercial use requires prior written permission. Third-party material retains its own terms.
