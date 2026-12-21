@@ -165,4 +165,4 @@ python py-hosttool/scripts/validate_skill.py --strict
 
 ## License
 
-[MIT-NC](LICENSE) applies to original CN-Movn material. Commercial use requires prior written permission. Third-party material retains its own terms.
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) applies to original CN-Movn material. Earlier grants remain valid. Third-party material retains its own terms.
