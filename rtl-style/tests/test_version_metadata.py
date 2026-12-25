@@ -36,6 +36,34 @@ class VersionMetadataTests(unittest.TestCase):
             errors = VALIDATOR.validate(root)
             self.assertIn("README.md current release does not match VERSION", errors)
 
+    def test_missing_current_release_line_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("## [0.2.0] - 2026-12-09\n", encoding="utf-8")
+            (root / "README.md").write_text("# rtl-style\n\nNo version declaration here.\n", encoding="utf-8")
+            errors = VALIDATOR.validate(root)
+            self.assertIn("README.md current release does not match VERSION", errors)
+
+    def test_duplicate_current_release_lines_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("## [0.2.0] - 2026-12-09\n", encoding="utf-8")
+            (root / "README.md").write_text(
+                "Current release: v0.2.0\nCurrent release: v0.2.0\n", encoding="utf-8"
+            )
+            errors = VALIDATOR.validate(root)
+            self.assertIn("README.md current release does not match VERSION", errors)
+
+    def test_missing_readme_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+            (root / "CHANGELOG.md").write_text("## [0.2.0] - 2026-12-09\n", encoding="utf-8")
+            errors = VALIDATOR.validate(root)
+            self.assertIn("missing: README.md", errors)
+
 
 if __name__ == "__main__":
     unittest.main()

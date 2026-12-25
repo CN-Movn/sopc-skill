@@ -56,14 +56,18 @@ def validate(root: Path = ROOT) -> list[str]:
                 errors.append(f"CHANGELOG.md missing current version title: {version}")
 
     readme = root / "README.md"
-    if readme.is_file() and version:
+    if not readme.is_file():
+        errors.append("missing: README.md")
+    elif version:
         try:
             text = readme.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             errors.append(f"README.md cannot be read: {exc}")
         else:
             declared = CURRENT_README.findall(text)
-            if any(item != version for item in declared):
+            # Require exactly one declaration matching VERSION; an empty match
+            # list must fail instead of passing silently.
+            if declared != [version]:
                 errors.append("README.md current release does not match VERSION")
 
     manifest = root / "manifest.txt"

@@ -1,35 +1,28 @@
 ---
 name: py-hosttool
-description: Build or upgrade PySide6 desktop host tools for FPGA, SoPC, embedded boards and serial/CAN/protocol workflows. Use when creating a telemetry, control or debug application that needs the locked multi-tab workbench skeleton, status summary strip, pixel-grid tables, 120-cycle waveform windows, threaded transport, command parameter tables with JSON templates, bounded traffic logs, or PyInstaller delivery. Do not use for pure data analysis, web or CLI tools, or RTL/Verilog design.
+description: PySide6 desktop host tools for FPGA, SoC, and embedded boards. Use when building, upgrading, or testing serial/CAN/protocol workbenches and diagnostic GUIs with a locked multi-tab workbench skeleton, SummaryStrip, pixel-grid tables, 120-cycle waveform window, bounded traffic log, command parameter tables, threaded transport, or PyInstaller delivery; also single-window toolbox utilities. Do not use for pure data analysis, web/CLI tools, or RTL/Verilog design.
 ---
 
 # Python 上位机开发 Skill
 
-面向 FPGA / SoPC / 嵌入式板卡的 PySide6 桌面上位机。模式 A（多页签测控工作台）是
-**可直接克隆的黄金骨架**：布局锁定，新项目只替换 5 个协议/传输槽位。模式 B 用于工程
-扫描、镜像打包、离线分析等单窗体工具。只提炼通用架构与交互，业务协议、厂家 DLL、
-现场日志和本机构建产物不进入 skill（来源见 `assets/reference_projects/SOURCE_PROVENANCE.md`）。
+面向 FPGA / SoPC / 嵌入式板卡的 PySide6 桌面上位机。模式 A（多页签测控工作台）是**可直接克隆的黄金骨架**：布局锁定，新项目只替换 5 个协议/传输槽位；模式 B 用于工程扫描、镜像打包、离线分析等单窗体工具。业务协议、厂家 DLL、现场日志和本机构建产物不进入 skill（来源与排除边界见 `assets/reference_projects/SOURCE_PROVENANCE.md`）。
 
-## 一、选择信息架构
+## Workflow
 
-~~~text
-是否存在"设备连接 + 周期采集 + 随时下发"的主循环？
-├─ 是 → 模式 A：多页签测控工作台（黄金骨架，直接克隆）
-└─ 否 → 输入是工程/镜像/离线数据，产出是文件或报告？
-          ├─ 是 → 模式 B：单窗体智能工具台
-          └─ 否 → 仅串口收发时用单窗串口控制台（模式 B 特例）
-~~~
+1. **Extract project facts first.** Use `review_questions.md`: auto-extract protocol, channels, registers, baudrate, and delivery targets from user material, then ask only blocking questions. Never invent protocol facts or fill gaps with source-project defaults.
+2. **Choose the information architecture.**
+   - Has a "device connection + periodic acquisition + on-demand command" main loop → **模式 A：多页签测控工作台（黄金骨架，直接克隆）**.
+   - Input is a project/image/offline data and output is a file or report → **模式 B：单窗体智能工具台**.
+   - Serial send/receive only → single-window serial console (模式 B 特例).
+3. **Bootstrap instead of re-laying out.** Mode A: `python scripts/bootstrap_project.py <dir> --app-name ... --baudrate ... --layout workbench`. Mode B: `--layout toolbox`. The generated project is a runnable shell with deterministic demo data.
+4. **Rewrite only the protocol slots.** Replace the 5 slot files from the user's source of truth, keep their public interfaces, bind `SUMMARY_METRICS` (6–8 items) and `DEFAULT_GROUPS`, and add golden-vector tests.
+5. **Apply the locked design and concurrency contracts below**, reading the routed references for the branch you are touching.
+6. **Verify by layer.** Run unit tests, transport/worker lifecycle tests, and `QT_QPA_PLATFORM=offscreen` GUI smoke; check `--demo` opens no hardware; render offscreen snapshots to verify proportions and controls.
+7. **Package and report honestly.** Build onedir first, copy the EXE to an isolated empty directory, run `verification/smoke_release.py`, then manually check real Windows behavior and authorized devices. Mark every unrun layer as “未验证”.
 
-| 判据 | 模式 A | 模式 B |
-|---|---|---|
-| 主要对象 | 在线设备与通道 | 文件、工程目录、外部工具链 |
-| 交互节奏 | 长连接、周期采集、随时下发 | 一次性任务、批处理、可取消 |
-| 信息密度 | 摘要条 + 表格 + 收发记录 + 状态栏 | 默认只暴露核心操作 |
-| 典型窗口 | 1500×920，左工作区 68% / 右记录 32% | 1000×820，四段式纵向 |
+## Mode A golden skeleton (locked)
 
-## 二、模式 A 黄金骨架（锁定）
-
-~~~text
+```text
 ┌──────────────────────── 自定义标题栏 ────────────────────────┐
 │ ┌──────────── 左主工作区 66%~68% ────────────┐ ┌ 右 32%~34% ┐ │
 │ │ 设备连接（双行紧凑）                        │ │ 收发记录   │ │
@@ -41,14 +34,14 @@ description: Build or upgrade PySide6 desktop host tools for FPGA, SoPC, embedde
 │ └─────────────────────────────────────────────┘ └────────────┘ │
 │ 状态栏：版本 | 状态 | RX | TX | 帧数 | generation               │
 └───────────────────────────────────────────────────────────────┘
-~~~
+```
 
-**锁定骨架层**（直接复用，禁止重排布局或删减功能）：
+**Locked skeleton**（直接复用，不重排布局或删减功能；完整区域规则见 `references/layout_patterns.md`）：
 
 | 模块 | 职责 |
 |---|---|
 | `main_window.py` | 双行连接框、摘要条、页签、收发记录、状态栏装配 |
-| `window_chrome.py` / `theme.py` / `table_view.py` | 无边框外壳、工业令牌、1 物理像素表格 |
+| `window_chrome.py` / `theme.py` / `table_view.py` | 无边框外壳、工业令牌、1 物理像素 `PixelGrid` 表格 |
 | `widgets.py` | `SummaryStrip`、状态灯、摘要卡、折叠区 |
 | `telemetry_page.py` | 左操作栏 250 px（快照/判据/分组/波形）+ 右遥测表 |
 | `command_page.py` | 指令列表 + 参数表 + 报文预览 + 结果卡 + JSON 模板 |
@@ -57,7 +50,7 @@ description: Build or upgrade PySide6 desktop host tools for FPGA, SoPC, embedde
 | `telemetry_history.py` / `telemetry_plot_window.py` | 120 周期历史与波形窗 |
 | `settings_store.py` | `QSaveFile` 原子配置 |
 
-**协议替换槽位**（新项目只改这 5 个文件）：
+**5 个协议替换槽位**（新项目只改这 5 个文件，公开接口保持不变）：
 
 | 槽位 | 必须保留的接口 |
 |---|---|
@@ -67,97 +60,53 @@ description: Build or upgrade PySide6 desktop host tools for FPGA, SoPC, embedde
 | `transport.py` | open/close/send/shutdown + 带 `generation` 的 signals |
 | `simulator.py` | 确定性遥测/应答帧（`--demo` 与 offscreen 测试） |
 
-**标准工作流**：
+## Reference routing
 
-1. `bootstrap_project.py <目录> --layout workbench --baudrate ...` 克隆骨架；
-2. 只按新协议重写 5 个槽位，字段 `key` 保持稳定；
-3. 在 `telemetry.py` 绑定 `SUMMARY_METRICS`（6~8 项）与 `DEFAULT_GROUPS`；
-4. 跑 pytest（协议向量、槽位单测、offscreen 骨架 GUI 冒烟）；
-5. 渲染 offscreen 截图核对布局比例、摘要条、参数表与波形窗。
+Read only the branches that match the task:
 
-固定交互细节、区域规则与 10 条 Anti-Patterns 见
-`references/layout_patterns.md`；视觉令牌见 `references/ui_design_language.md`。
-
-## 三、设计语言与高价值能力
-
-- **高对比浅色工业风**：画布 `#f4f6f8`、标题栏 `#eef2f6`、卡片 `#ffffff`、
-  边框 `#7d8fa3`、强调蓝 `#0b57d0`、正文 `#11161d`；不用低对比灰字与装饰性渐变。
-- **无边框窗口 + 置顶组**：矢量标题栏、原生拖动/四角缩放、`WindowGroup` 同步副窗。
-- **附着式页签 + PixelGrid**：2 px 主题蓝顶边、选中页签盖缝；1 物理像素网格线。
-- **摘要优先 + 渐进式披露**：模式 A 先给摘要条，细节进页签；模式 B 默认折叠高级参数。
-- **120 周期原生波形**：自适应量程、悬停读数、异常高亮、双向拖拽排序并持久化。
-- **数据驱动遥测**：字段/公式/分组/判据由数据定义，严格区分"未采集/陈旧"与"硬件故障"。
-
-## 四、并发与安全铁律
-
-- GUI 线程零阻塞；传输句柄只由工作线程持有，GUI 只发命令、收 signals。
-- 每个接口独立线程、独立状态、独立 `generation`；切页签不中断后台传输。
-- 断连顺序：停定时器 → 撤销在途请求 → 提升 `generation` → 清 pending/基线 → 更新指示灯。
-- "传输层已发送" ≠ "对端执行成功"；结果卡与状态栏必须以 ACK/回读为准。
-- 非幂等命令单次下发，禁止超时自动重发；只有明确幂等的读请求可有限重试。
-- 高危操作前置检查，失败要给出原因；记录队列满必须显式报告。
-- 配置用 `QSaveFile` 原子写入，失败显示错误；默认值不含本机绝对路径。
-
-## 五、验证与交付
-
-1. 纯函数单测：协议 golden vectors、遥测解码、指令编码、历史缓存、设置迁移；
-2. transport/worker 测试：超时、失败收敛、取消、关闭；
-3. `QT_QPA_PLATFORM=offscreen` GUI smoke：两种布局构造、切页签、开副窗、关窗；
-4. `--demo` 无硬件演示（不打开任何物理设备）；
-5. 受控 PyInstaller 构建（先 onedir）；
-6. `verification/smoke_release.py`：EXE 复制到独立空目录运行并断言
-   `frozen/exit_code/app_version/layout/workers_stopped`；
-7. 真实 Windows 手工检查（拖动、四角缩放、DPI 125%/150%、置顶）与授权设备联调。
-
-未执行的层级写"未验证"；详细清单见 `references/verification_and_delivery.md`。
-
-## 六、Hard Rules
-
-- 模式 A 必须从模板克隆；除 5 个槽位与摘要/分组绑定外，不得改动锁定布局。
-- 标题栏按钮矢量绘制；无边框窗口保留拖动、双击最大化、四角缩放与置顶状态恢复。
-- 表格网格线 1 物理像素；页签一体化附着；摘要条单行 6~8 项。
-- 遥测左操作栏、遥控参数表、分组管理、记录过滤/导出/目录功能不得删除。
-- 波形历史不少于 120 周期；坐标轴不得出现 `-0` 或重复零刻度。
-- GUI 线程不得执行阻塞 I/O、sleep、批量解析或子进程等待。
-- 协议流必须处理半帧、粘包、噪声、CRC 错误与剩余缓存。
-- 所有异步结果带 `generation`；布尔 `connected` 不能单独接收旧连接数据。
-- 写寄存器按访问属性与写掩码建立白名单；RO/保留/脉冲寄存器不得误写。
-- 日志保留时间戳、方向、原始数据、语义结果与错误原因，并支持导出。
-- 识别失败时返回空候选并提示手动选择，不得用来源工程默认值填空。
-- 不把构建产物、缓存、EXE/DLL、日志、用户配置或本机路径带进 skill。
-- 不声称未实际执行的 GUI、串口、设备联调或打包已经通过。
-
-## 七、Reference Routing
-
-| 需要决定的事 | 读这里 |
+| When the task needs... | Read |
 |---|---|
-| 颜色、字体、摘要条、页签、表格规范 | `references/ui_design_language.md` |
-| 标题栏、置顶组、拖动、最大化、边缘缩放 | `references/window_chrome.md` |
-| 模式 A 区域规则、Anti-Patterns、模式 B 布局 | `references/layout_patterns.md` |
-| 120 周期波形、字段/分组、stale、导出 | `references/telemetry_and_plotting.md` |
-| 串口参数、ASCII/HEX、周期发送、彩色日志 | `references/serial_logging.md` |
-| 分层、目录、线程/外部工具链、识别管线 | `references/architecture_workflow.md` |
-| 队列、generation、超时分层、幂等、记录回放 | `references/concurrency_and_transport.md` |
-| 验证阶梯、打包、隔离 EXE 冒烟 | `references/verification_and_delivery.md` |
-| 可复用边界、必须替换项 | `references/reuse_boundaries.md` |
-| 模板/脚本/来源资产索引 | `references/asset_catalog.md` |
+| Mode choice, Mode A region rules, 10 anti-patterns, Mode B four-section layout, self-check | `references/layout_patterns.md` |
+| Colors, fonts, SummaryStrip, tabs, 1 px tables, visual tokens | `references/ui_design_language.md` |
+| Frameless title bar, always-on-top `WindowGroup`, drag, maximize, edge resize | `references/window_chrome.md` |
+| 120-cycle waveform, telemetry fields/groups, stale semantics, export | `references/telemetry_and_plotting.md` |
+| Serial parameters, ASCII/HEX, periodic send, colored logs | `references/serial_logging.md` |
+| Layering, directory layout, threads/external toolchain, discovery pipeline | `references/architecture_workflow.md` |
+| Queue bounds, generation contract, layered timeouts, idempotency, record/replay | `references/concurrency_and_transport.md` |
+| Verification ladder, packaging, isolated EXE smoke | `references/verification_and_delivery.md` |
+| Reuse boundaries, what must be replaced, desensitization | `references/reuse_boundaries.md` |
+| Template/script/reference asset index | `references/asset_catalog.md` |
+| CAN or multi-channel protocol host-tool patterns: protocol source verification, transport request lifecycle, record/replay, layered completion status, UI recovery | `references/can_hosttool_patterns.md` |
 
-开工前确认协议、通道、寄存器与交付方式：`review_questions.md`（先自动提取，再只问阻塞项）。
+## Hard contracts
 
-## 八、Asset Routing
+- **Skeleton**: Mode A clones the template and changes only the 5 slots plus summary/group bindings. Locked layout: left workspace 66%~68%, full-height traffic log 32%~34%, double-row compact connection box, single-row 6~8 item `SummaryStrip`, attached tabs, 1 physical-pixel tables, left telemetry sidebar 250 px, command parameter table with templates, bounded traffic log with filter/export/open directory. Vector title bar with drag, double-click maximize, corner resize, and restored pin state.
+- **Threading**: GUI thread performs zero blocking I/O, sleep, bulk parsing, or subprocess waiting. Transport handles live only in worker threads; GUI submits commands and consumes signals. Each interface owns independent thread, state, and `generation`. All async results carry `generation`; a boolean `connected` must never admit stale-connection data. The GUI owns the current `generation` and passes it explicitly to new transports via `request_open(settings, generation=...)`.
+- **Disconnect/shutdown order**: stop timers → invalidate in-flight requests and pending → raise `generation` → clear pending/baselines/parser → update indicator. Closing cancels work, stops threads within bounded time, closes the recorder, persists settings, and blocks close on timeout.
+- **Protocol and commands**: frame parser handles partial frames, sticky packets, noise, CRC errors, and residual buffer. "Transport accepted send" ≠ "peer executed successfully"; result cards and status rely on ACK/readback. Non-idempotent commands send once with no automatic timeout retry; only explicitly idempotent reads get bounded retries. Register writes follow access attributes and write masks (RO/reserved/pulse registers are never written).
+- **Honest UI state**: distinguish unsampled, stale, and hardware fault. Summary strip shows stale/offline when appropriate. High-risk actions check preconditions and explain failures; a full record queue is reported explicitly. Recognition failure returns empty candidates and prompts manual selection.
+- **Data and delivery**: protocol flow logs keep timestamp, direction, raw bytes, semantic result, and error reason, and support export. Config writes use `QSaveFile` atomically and never default to machine-specific absolute paths. Build artifacts, caches, EXE/DLL, logs, user config, and local paths stay out of the skill. Never claim GUI, serial, device, or packaging verification that was not actually run.
 
-- 新工程：`scripts/bootstrap_project.py <目录> --app-name ... --baudrate ... --layout workbench|toolbox`。
-- 模式 A 骨架：`assets/template/py_hosttool_template/`；模式 B：`toolbox_window.py`。
-- 模板是可运行外壳，不含项目协议；生成后按 source of truth 只重写 5 个槽位。
+## Verification and delivery
 
-## 九、完成定义
+Use the ladder in `references/verification_and_delivery.md`:
 
-- [ ] 模式 A 从模板克隆，未重排锁定区域；模式 B 使用四段式布局。
-- [ ] 5 个槽位按 source of truth 重写，并有 golden vectors。
-- [ ] 摘要条 6~8 项绑定完成，异常/陈旧状态正确。
-- [ ] 遥测分组/判据/快照、遥控参数表/模板、收发记录过滤/导出/目录可用。
-- [ ] 波形窗 120 周期、拖拽排序、持久化，无 `-0` 刻度。
-- [ ] 断连、停止、取消、关闭路径清理定时器、pending 与线程。
-- [ ] workbench/toolbox offscreen pytest 通过；`--demo` 不触碰真实设备。
-- [ ] onedir 构建 + 独立空目录 EXE 冒烟通过；onefile 另行验证。
-- [ ] 报告区分已执行与未执行的验证层级。
+1. Pure-function unit tests: protocol golden vectors, telemetry decode, command encoding, history, settings migration.
+2. Transport/worker tests: timeout, failure convergence, cancel, shutdown, reconnect generation.
+3. `QT_QPA_PLATFORM=offscreen` GUI smoke: both layouts construct, tabs switch, secondary window opens, reconnect works, windows close cleanly.
+4. `--demo` without hardware.
+5. Controlled PyInstaller build (onedir first).
+6. `verification/smoke_release.py`: copy EXE to an isolated empty directory and assert `frozen/exit_code/app_version/layout/workers_stopped`.
+7. Real Windows manual checks (drag, corner resize, 125%/150% DPI, always-on-top) and authorized device integration.
+
+## Completion checklist
+
+- [ ] Mode A cloned from template without re-laying out locked regions; Mode B uses the four-section layout.
+- [ ] 5 slots rewritten from source of truth with golden vectors.
+- [ ] Summary strip binds 6–8 items with correct warning/stale semantics.
+- [ ] Telemetry snapshots/criteria/groups/waveform, command table/templates, traffic filter/export/directory work.
+- [ ] Waveform keeps at least 120 cycles, drag reorder, persistence, and no `-0`/duplicate zero ticks.
+- [ ] Disconnect, cancel, reconnect, and close clean timers, pending state, and threads.
+- [ ] Workbench/toolbox offscreen pytest passes; `--demo` touches no real device.
+- [ ] Onedir build and isolated EXE smoke pass; onefile is verified separately.
+- [ ] Report separates executed from unexecuted verification layers.

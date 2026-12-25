@@ -35,6 +35,7 @@ REQUIRED_REFERENCES = (
     "references/telemetry_and_plotting.md",
     "references/serial_logging.md",
     "references/architecture_workflow.md",
+    "references/can_hosttool_patterns.md",
     "references/concurrency_and_transport.md",
     "references/verification_and_delivery.md",
     "references/reuse_boundaries.md",
@@ -221,6 +222,7 @@ TEMPLATE_FEATURES = {
         "SummaryStrip",
         "TrafficPanel",
         "generation",
+        "generation=self._generation",
         "QSplitter",
     ),
     f"{TEMPLATE}/verification/smoke_release.py": ("validation-report", "TemporaryDirectory"),
@@ -312,8 +314,11 @@ def _validate_boundaries(errors: list[str]) -> None:
             continue
         if path.resolve() == policy_file:
             continue
+        # 已正式接入 reference 路由的 CAN 模式文档允许出现在路径名中；
+        # 旧工程名的内容残留仍由其余扫描拦截。
+        token_text = text.replace("can_hosttool_patterns.md", "")
         for token in FORBIDDEN_TOKENS:
-            if token in text:
+            if token in token_text:
                 errors.append(f"forbidden legacy token {token!r}: {path.relative_to(ROOT)}")
         match = ABSOLUTE_PATH.search(text)
         if match:
@@ -338,6 +343,14 @@ def _validate_reference_routing(skill: str, errors: list[str]) -> None:
         name = Path(reference).name
         if name not in skill:
             errors.append(f"SKILL.md does not route to {reference}")
+    for match in re.finditer(r"references/[A-Za-z0-9_.-]+\.[A-Za-z0-9]+", skill):
+        if not (ROOT / match.group(0)).is_file():
+            errors.append(f"SKILL.md routes to missing reference: {match.group(0)}")
+    references_dir = ROOT / "references"
+    if references_dir.is_dir():
+        for path in sorted(references_dir.iterdir()):
+            if path.is_file() and path.name not in skill:
+                errors.append(f"SKILL.md does not route orphan reference: {path.name}")
     for keyword in BASELINE_KEYWORDS:
         if keyword not in skill:
             errors.append(f"SKILL.md is missing baseline keyword: {keyword}")

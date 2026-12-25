@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.2.1] - 2026-12-25
 
 ### Added
 
@@ -15,9 +15,18 @@
 - `telemetry_plot_window.py` 新增「加载分组」一键批量加载当前分组可绘图曲线。
 - `transport.py` / `main_window.py` 新增模式 A 开箱可用的 `SerialTransportWorker`
   适配器，并将主工作区与收发记录分栏升级为不可折叠的 `QSplitter`。
+- `references/can_hosttool_patterns.md` 正式接入 `SKILL.md` 的按需路由表，并在
+  `validate_skill.py` 中增加 reference 路由存在性与孤儿文件校验。
+- `SKILL.md` 与 `README.md` 明确 Model-invoked 调用方式、显式 `$py-hosttool`
+  调用与按需 reference 路由；清理 `assets/reference_projects/` 遗留的来源工程源码目录，
+  使 manifest、校验脚本与发布说明一致。
 
 ### Fixed
 
+- 修复 `WorkbenchWindow` 断连后二次重连时 GUI 与新建 `TransportWorker` 的
+  `generation` 各自自增导致错位、界面永久停在“连接中…”的缺陷：
+  `request_open(settings, generation=...)` 接受 GUI 显式传入的 `generation`，
+  并新增“连接 → 断连 → 二次重连”offscreen 回归测试。
 - 修复 `SerialTransportWorker` / `SerialWorker` 打开串口失败时未发出 `closed` 信号、
   以及 `WorkbenchWindow` 通道意外关闭未重置连接状态导致按钮永久锁死的问题。
 - 修复 `WorkbenchWindow` 收到遥测后未通知 `TelemetryPlotWindow.mark_dirty()`、

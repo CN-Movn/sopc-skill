@@ -63,6 +63,7 @@ assets/template/py_hosttool_template/verification/smoke_release.py
 manifest.txt
 references/architecture_workflow.md
 references/asset_catalog.md
+references/can_hosttool_patterns.md
 references/concurrency_and_transport.md
 references/layout_patterns.md
 references/reuse_boundaries.md

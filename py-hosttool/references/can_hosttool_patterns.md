@@ -1,6 +1,6 @@
 # CAN 上位机通用模式
 
-本 reference 记录 `can_hosttool_v2.0.3` 中适合其他上位机复用的工程机制。来源工程仅作为设计输入，业务协议、字段映射、CAN ID、厂家 SDK、设备标识、现场日志、用户设置、EXE 和构建产物均未进入 skill。
+本 reference 沉淀成熟 CAN 上位机工程中适合其他上位机复用的工程机制（来源与排除边界见 `../assets/reference_projects/SOURCE_PROVENANCE.md`）。来源工程仅作为设计输入，业务协议、字段映射、CAN ID、厂家 SDK、设备标识、现场日志、用户设置、EXE 和构建产物均未进入 skill。
 
 ## 协议来源核对
 

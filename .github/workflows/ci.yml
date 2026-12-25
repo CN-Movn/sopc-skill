@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Metadata and unit validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight test dependencies
+        run: python -m pip install --upgrade pip pytest pyserial
+
+      - name: Validate release versions
+        run: python -B scripts/validate_release_versions.py
+
+      - name: Run repository tests
+        run: python -B -m pytest -q
+
+      - name: Run rtl-style tests
+        run: python -B -m unittest discover -s rtl-style/tests -v
+
+      - name: Validate py-hosttool skill structure
+        run: python -B py-hosttool/scripts/validate_skill.py
+
+  gui-offscreen:
+    name: Optional PySide6 offscreen GUI checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Qt offscreen runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libegl1 \
+            libgl1 \
+            libxkbcommon-x11-0 \
+            libdbus-1-3 \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-randr0 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1
+
+      - name: Install GUI test dependencies
+        run: python -m pip install --upgrade pip pytest pyserial PySide6
+
+      - name: Validate py-hosttool with generated offscreen GUI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -B py-hosttool/scripts/validate_skill.py

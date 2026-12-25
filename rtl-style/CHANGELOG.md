@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## [0.2.1] - 2026-12-25
+
+### Added
+
+- 新增 checker 回归测试：UTF-8 BOM、头部字段空值/伪匹配、Testbench 区分、
+  `default_nettype` 位置、版本元数据无匹配项，以及 SKILL reference 路由完整性。
+
+### Changed
+
+- `SKILL.md` 重构为 Model-invoked 工作流 + 按需 reference 路由表，精简 `description`
+  上下文指针，消除与 references 重复的细则和泛化说明。
+- `README.md` 补充自动触发与 `$rtl-style` 显式调用说明。
+
+### Fixed
+
+- `check_rtl_style.py` 使用 `utf-8-sig` 读取源码，兼容 UTF-8 BOM。
+- 头部字段校验改为解析 `标签：值`，拒绝空值或仅标签子串出现的伪匹配。
+- 识别 `tb_*` / `*_tb` / testbench 名称与显式仿真语句，避免把 Testbench 按可综合 RTL 误报。
+- 收紧 `` `default_nettype `` 检查：`none` 必须位于首个 module 之前，`wire` 应在最后一个 `endmodule` 之后恢复。
+- `validate_version.py` 要求 README 中存在且仅存在一条与 `VERSION` 一致的当前版本声明，缺失 README 也报错。
 
 ## [0.2.0] - 2026-12-09
 

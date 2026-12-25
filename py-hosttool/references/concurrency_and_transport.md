@@ -29,6 +29,7 @@
 ~~~
 
 - `connected` 布尔值不能单独决定是否接收数据；
+- `generation` 的源头单一：GUI 持有当前值，并通过 `request_open(settings, generation=当前值)` 显式传给 transport；禁止 GUI 与新建 transport 各自独立自增导致重连错位；
 - 请求身份至少为 `(generation, sequence)`；sequence 回绕不得覆盖仍 pending 的请求；
 - 断连时 `client.reset(generation)`、清 pending、清 assembler 缓存；
 - 多接口各自维护 generation，A 接口的迟到回调不得改写 B 接口状态；

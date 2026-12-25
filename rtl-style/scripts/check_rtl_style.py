@@ -2,7 +2,9 @@
 """Lightweight static checker for rtl-style generated/modified Verilog.
 
 This is intentionally a heuristic preflight, not a replacement for Vivado synthesis,
-report_design_analysis, report_timing, CDC analysis, or simulation.
+report_design_analysis, report_timing, CDC analysis, or simulation. Testbench files
+(``tb_*`` / ``*_tb`` or explicit simulation constructs) are excluded from
+synthesizable-RTL checks.
 """
 
 from __future__ import annotations
@@ -27,6 +29,60 @@ REQUIRED_HEADER_FIELDS = (
     "时序设计",
     "边界说明",
 )
+HEADER_FIELD_RE = re.compile(r"^([^:：]+?)\s*[:：]\s*(.*)$")
+DECORATIVE_LINE_RE = re.compile(r"^[\s\-=_*~#]+$")
+TESTBENCH_NAME_RE = re.compile(r"(?:^|[_-])tb(?:[_-]|$)")
+TESTBENCH_TASK_RE = re.compile(
+    r"\$(?:display|write|finish|stop|fatal|monitor|dumpfile|dumpvars|dumpall|timeformat|realtime)\b"
+)
+TESTBENCH_DELAY_CLOCK_RE = re.compile(r"\balways\s*#\s*\d")
+DIRECTIVE_NONE_RE = re.compile(r"(?m)^[ \t]*`default_nettype[ \t]+none[ \t]*$")
+DIRECTIVE_WIRE_RE = re.compile(r"(?m)^[ \t]*`default_nettype[ \t]+wire[ \t]*$")
+ENDMODULE_RE = re.compile(r"\bendmodule\b")
+
+
+def is_testbench_file(path: Path, code_text: str) -> bool:
+    """Return True when the file is a simulation testbench, not synthesizable RTL.
+
+    Filename patterns cover ``tb_*`` / ``*_tb`` / ``*_tb_*`` / ``testbench*``;
+    explicit simulation constructs (``$display``, ``$finish``, ``always #N``, ...)
+    catch testbenches with ordinary filenames.
+    """
+
+    stem = path.stem.lower()
+    if "testbench" in stem or TESTBENCH_NAME_RE.search(stem):
+        return True
+    if TESTBENCH_TASK_RE.search(code_text):
+        return True
+    return bool(TESTBENCH_DELAY_CLOCK_RE.search(code_text))
+
+
+def extract_header_fields(header: str) -> dict[str, str]:
+    """Parse ``标签：值`` fields from the module header comment block.
+
+    Continuation lines without a new field label extend the previous field.
+    Decorative separator lines are ignored so an empty field stays empty.
+    """
+
+    fields: dict[str, str] = {}
+    current: str | None = None
+    for raw in header.splitlines():
+        line = raw.strip()
+        line = re.sub(r"^(?://+|/\*+|\*+)\s*", "", line)
+        line = re.sub(r"\s*\*/\s*$", "", line).strip()
+        if not line or DECORATIVE_LINE_RE.fullmatch(line):
+            continue
+        match = HEADER_FIELD_RE.match(line)
+        if match:
+            current = match.group(1).strip()
+            fields[current] = match.group(2).strip()
+        elif current is not None:
+            fields[current] = f"{fields[current]} {line}".strip()
+    return fields
+
+
+def _has_field_value(value: str) -> bool:
+    return bool(re.search(r"[0-9A-Za-z\u4e00-\u9fff]", value))
 
 
 def iter_verilog_paths(items: Iterable[str]) -> list[Path]:
@@ -183,28 +239,48 @@ def extract_always_blocks(
 
 
 def analyze_file(path: Path) -> tuple[list[str], list[str]]:
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
     code_text = mask_comments_and_strings(text)
+    if is_testbench_file(path, code_text):
+        return [], []
     lines = text.splitlines()
     code_lines = code_text.splitlines()
     errors: list[str] = []
     warnings: list[str] = []
 
-    if "`default_nettype none" not in code_text:
-        errors.append("缺少 `default_nettype none`。")
-    if "`default_nettype wire" not in code_text:
-        warnings.append("未检测到 `default_nettype wire` 恢复指令。")
-
     modules = list(MODULE_RE.finditer(code_text))
+    none_directives = list(DIRECTIVE_NONE_RE.finditer(code_text))
+    wire_directives = list(DIRECTIVE_WIRE_RE.finditer(code_text))
+    if not none_directives:
+        errors.append("缺少 `default_nettype none`。")
+    elif modules and none_directives[0].start() > modules[0].start():
+        errors.append("`default_nettype none` 必须位于首个 module 声明之前。")
+    if not wire_directives:
+        warnings.append("未检测到 `default_nettype wire` 恢复指令。")
+    else:
+        endmodules = list(ENDMODULE_RE.finditer(code_text))
+        if endmodules and wire_directives[-1].start() < endmodules[-1].end():
+            warnings.append("`default_nettype wire` 应在最后一个 endmodule 之后恢复。")
+
     if not modules:
         warnings.append("未检测到 module 声明。")
     for match in modules:
         name = match.group(1)
         header = preceding_comment_window(text, match.start())
-        missing = [field for field in REQUIRED_HEADER_FIELDS if field not in header]
+        fields = extract_header_fields(header)
+        missing = [field for field in REQUIRED_HEADER_FIELDS if field not in fields]
+        empty = [
+            field
+            for field in REQUIRED_HEADER_FIELDS
+            if field in fields and not _has_field_value(fields[field])
+        ]
         if missing:
             errors.append(
                 f"module {name} 顶部中文说明块缺少字段: {', '.join(missing)}。"
+            )
+        if empty:
+            errors.append(
+                f"module {name} 顶部中文说明块字段为空: {', '.join(empty)}。"
             )
         if not CHINESE_RE.search(header):
             errors.append(f"module {name} 顶部未检测到中文注释。")

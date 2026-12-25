@@ -38,6 +38,18 @@ def test_manual_transport_open_send_ack_and_shutdown(app):
     assert worker.isRunning() is False
 
 
+def test_manual_transport_accepts_explicit_generation(app):
+    worker = transport.TransportWorker(mode="manual")
+    opened = []
+    worker.opened.connect(opened.append)
+    worker.start()
+    try:
+        assert worker.request_open({"mode": "manual"}, generation=7) is True
+        assert _pump(app, lambda: opened == [7])
+    finally:
+        assert worker.shutdown() is True
+
+
 def test_transport_shutdown_without_open_is_safe():
     worker = transport.TransportWorker(mode="manual")
     assert worker.shutdown() is True

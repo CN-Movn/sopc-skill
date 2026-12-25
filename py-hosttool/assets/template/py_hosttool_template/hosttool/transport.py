@@ -3,8 +3,9 @@
 **这是新项目需要按协议/接口重写的 5 个槽位之一**。串口、CAN、网口实现都应遵循
 同一契约：
 
-- `request_open(settings)` / `request_close()` / `send(frame_bytes)` 只入队，不阻塞 GUI；
+- `request_open(settings, generation=...)` / `request_close()` / `send(frame_bytes)` 只入队，不阻塞 GUI；
 - 结果通过 signals 返回，并携带 `generation`，GUI 丢弃旧连接的迟到回调；
+- 由 GUI 传入当前 `generation` 时以传入值为准，避免新建 worker 内部自增与 GUI 错位；
 - `shutdown()` 有界等待线程退出，失败返回 False；
 - 线程内不得触碰 QWidget；句柄只在 `run()` 中创建、读写、关闭。
 """
@@ -43,8 +44,11 @@ class TransportWorker(QThread):
         self._generation = 0
 
     # ------------------------------------------------------------ 公共接口
-    def request_open(self, settings: dict | None = None) -> bool:
-        self._generation += 1
+    def request_open(
+        self, settings: dict | None = None, *, generation: int | None = None
+    ) -> bool:
+        # GUI 驱动连接时使用显式传入的 generation；独立调用方未传入时才自增。
+        self._generation = int(generation) if generation is not None else self._generation + 1
         self._controls.put(("open", self._generation, settings or {}))
         return True
 
@@ -154,8 +158,11 @@ class SerialTransportWorker(QThread):
         self._stop = threading.Event()
         self._generation = 0
 
-    def request_open(self, settings: dict | None = None) -> bool:
-        self._generation += 1
+    def request_open(
+        self, settings: dict | None = None, *, generation: int | None = None
+    ) -> bool:
+        # 与 TransportWorker 保持同一契约：显式 generation 优先，未传入时才自增。
+        self._generation = int(generation) if generation is not None else self._generation + 1
         self._controls.put(("open", self._generation, dict(settings or {})))
         return True
 

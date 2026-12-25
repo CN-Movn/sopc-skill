@@ -225,6 +225,42 @@ def test_shutdown_stops_worker_and_recorder(window):
     app.processEvents()
 
 
+def test_reconnect_after_disconnect_reaches_connected(tmp_path):
+    """回归：连接 → 断连 → 二次重连不得因两侧 generation 错位卡在“连接中…”。"""
+    app = _app()
+    win = WorkbenchWindow(settings_path=tmp_path / "reconnect.json")
+    win.resize(1500, 920)
+    win.show()
+    try:
+        win.enable_demo(stream=False)
+        assert _pump(app, lambda: win._connected), "首次连接未在 5 s 内完成"
+        first_generation = win._generation
+        assert win._transport is not None
+        assert win._transport._generation == first_generation
+
+        assert win._disconnect() is True
+        assert win._connected is False
+        assert win._connecting is False
+        assert win._transport is None
+
+        win.enable_demo(stream=False)
+        assert not win._connected
+        assert win._connecting is True
+        assert _pump(app, lambda: win._connected), "断开后的二次重连卡在连接中"
+        assert win._generation > first_generation
+        assert win._transport is not None
+        assert win._transport._generation == win._generation
+        assert "连接中" not in win.connection_label.text()
+
+        win.demo_step()
+        assert win._rx == 1
+        assert win.validation_state()["connected"] is True
+    finally:
+        assert win.shutdown() is True
+        win.close()
+        app.processEvents()
+
+
 def test_toolbox_remains_available(tmp_path):
     app = _app()
     win = ToolboxWindow(settings_path=tmp_path / "toolbox.json")

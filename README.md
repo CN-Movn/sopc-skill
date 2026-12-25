@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/RTL-Vivado%20%2F%20Verilog-2f855a?style=flat-square" alt="RTL">
   <img src="https://img.shields.io/badge/HostTool-PySide6-7b61ff?style=flat-square" alt="Host Tool">
   <img src="https://img.shields.io/badge/Agent-Codex-a35ac7?style=flat-square" alt="Agent">
-  <img src="https://img.shields.io/badge/Release-v0.2.0-555?style=flat-square" alt="Release">
+  <img src="https://img.shields.io/badge/Release-v0.2.1-555?style=flat-square" alt="Release">
 </p>
 
 <p>
@@ -40,12 +40,12 @@
 
 ## 🚀 当前 Skill
 
-本仓库当前统一发布版本为 **`0.2.0`**。
+本仓库当前统一发布版本为 **`0.2.1`**。
 
 | Skill | 版本 | 适用任务 | 主要资产 |
 | :--- | :---: | :--- | :--- |
-| [`rtl-style`](./rtl-style) | **0.2.0** | 创建、修改、重构或评审 AMD/Xilinx Vivado Verilog RTL | 中文注释合同、Timing by Construction、AMD UG901/UG906/UG949 方法、RTL 模板、静态 checker |
-| [`py-hosttool`](./py-hosttool) | **0.2.0** | 创建、改造、测试和打包 FPGA / SoPC / 嵌入式板卡 PySide6 上位机 | 模式 A 黄金骨架（摘要条/遥测页/遥控参数表/收发记录）、5 个协议槽位、120 周期波形窗、像素网格表格、隔离 EXE 冒烟 |
+| [`rtl-style`](./rtl-style) | **0.2.1** | 创建、修改、重构或评审 AMD/Xilinx Vivado Verilog RTL | 中文注释合同、Timing by Construction、AMD UG901/UG906/UG949 方法、RTL 模板、静态 checker |
+| [`py-hosttool`](./py-hosttool) | **0.2.1** | 创建、改造、测试和打包 FPGA / SoPC / 嵌入式板卡 PySide6 上位机 | 模式 A 黄金骨架（摘要条/遥测页/遥控参数表/收发记录）、5 个协议槽位、120 周期波形窗、像素网格表格、隔离 EXE 冒烟 |
 
 各 Skill 根目录的 `VERSION` 是当前版本的机器可读来源。根 README、Skill README 和 CHANGELOG 的一致性由仓库级脚本检查。
 
@@ -78,7 +78,7 @@
 - **120 周期原生波形**：拖拽排序、持久化、防 `-0` 与重复刻度。
 - **5 个协议槽位**：protocol / telemetry / commands / transport / simulator，均带演示实现与单测。
 
-来源与排除边界见 `py-hosttool/assets/reference_projects/SOURCE_PROVENANCE.md`。
+来源与排除边界见 `py-hosttool/assets/reference_projects/SOURCE_PROVENANCE.md`；该目录只保存来源说明与提炼索引，不保存来源工程完整源码。
 
 ## 🧩 两个 Skill 如何组合
 
@@ -96,6 +96,7 @@ RTL 开发可以先使用 `rtl-style` 做设计门禁和 code review，再使用
 
 ```text
 sopc-skill/
+├── .github/workflows/ci.yml
 ├── README.md
 ├── scripts/
 │   └── validate_release_versions.py
@@ -115,11 +116,17 @@ sopc-skill/
     └── assets/
         ├── template/
         └── reference_projects/
+            ├── README.md
+            └── SOURCE_PROVENANCE.md
 ```
 
 ## 🚀 使用方式
 
-将需要的 Skill 目录作为一个完整目录引入 ChatGPT / Codex。包含 `scripts/`、`references/` 或 `assets/` 的 Skill 不应只复制 `SKILL.md`。
+两个 Skill 都采用 **Model-invoked** 调用方式（不设置 `disable-model-invocation: true`）：
+Agent 会根据 `description` 在匹配任务上自动发现并加载，也可以由用户显式调用。将需要的 Skill 目录作为一个完整目录引入 ChatGPT / Codex；包含 `scripts/`、`references/` 或 `assets/` 的 Skill 不应只复制 `SKILL.md`。
+
+- **自动触发**：描述任务时自然包含对应领域关键词（如 Verilog/Vivado timing review、PySide6 serial workbench），Agent 会按 `description` 路由到对应 Skill。
+- **显式调用**：在提示词中直接写 `$rtl-style` 或 `$py-hosttool`。
 
 ```text
 Use $rtl-style to review this AXI4-Stream scheduler and identify timing-by-construction risks before I run Vivado.
@@ -134,8 +141,8 @@ Use $py-hosttool to build a PySide6 telemetry workbench with attached tabs, pixe
 在仓库根目录检查两个 Skill 的版本元数据与回归测试：
 
 ```powershell
-python scripts/validate_release_versions.py
-python -m pytest -q
+python -B scripts/validate_release_versions.py
+python -B -m pytest -q
 ```
 
 根目录 `pytest.ini` 只收集 `tests/`、`py-hosttool/scripts/tests` 和 `rtl-style/tests`，
@@ -145,20 +152,22 @@ python -m pytest -q
 
 ```powershell
 python -B -m unittest discover -s rtl-style/tests -v
-python py-hosttool/scripts/validate_skill.py
+python -B py-hosttool/scripts/validate_skill.py
 ```
+
+仓库 CI（`.github/workflows/ci.yml`）在 push 与 pull_request 时运行上述版本校验、根 `pytest`、`rtl-style` 单元测试和 `py-hosttool` 结构/边界校验；另设可选 GUI job 安装 PySide6 与 pyserial 后运行生成工程 offscreen pytest。
 
 `py-hosttool` 的严格发布检查会要求 PySide6、pyserial、pytest 和可选外部 validator 均已安装：
 
 ```powershell
-python py-hosttool/scripts/validate_skill.py --strict
+python -B py-hosttool/scripts/validate_skill.py --strict
 ```
 
 验证结果必须区分静态检查、单元测试、offscreen GUI、真实 Windows UI、真实设备、frozen EXE 和目标机运行。未执行的项目明确标为未验证。
 
 ## 🔐 安全与边界
 
-- `assets/reference_projects/` 用于追溯代码形状，不提供新项目协议和寄存器事实。
+- `py-hosttool/assets/reference_projects/` 只保留来源说明与提炼索引（不含来源工程完整源码），用于追溯设计来源，不提供新项目协议和寄存器事实。
 - 业务协议、CRC 变体、字节序、寄存器权限和自动重试策略必须来自用户提供的 source of truth。
 - 设备日志、串口抓包、用户设置、凭据、构建目录、缓存和 EXE 不进入 Skill 仓库。
 - 静态 checker、模拟 transport 和 offscreen smoke 不能替代真实设备联调或真实 Windows 交付验证。

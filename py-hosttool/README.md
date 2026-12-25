@@ -2,7 +2,13 @@
 
 面向 FPGA / SoPC / 嵌入式板卡的 PySide6 上位机开发 skill。
 
-Current release: v0.2.0
+Current release: v0.2.1
+
+## 调用方式
+
+- **Model-invoked（默认）**：不设置 `disable-model-invocation: true`。Agent 会依据 `SKILL.md` 的 `description` 在创建、改造、测试或打包 PySide6 上位机时自动发现并加载。
+- **显式调用**：在提示词中使用 `$py-hosttool`，例如 `Use $py-hosttool to build a PySide6 telemetry workbench...`。
+- 触发后先按 `SKILL.md` 的有序工作流选择模式（模式 A / 模式 B），再按路由表读取对应 `references/` 文件。
 
 ## 这一版是什么
 
@@ -39,10 +45,10 @@ onedir → 隔离 EXE 冒烟 → 真机
 
 ## 目录
 
-- `SKILL.md`：入口规则、锁定骨架、槽位契约、Anti-Patterns。
-- `references/`：UI/窗口/布局/波形/串口/架构/并发/验证/复用/资产十份规范。
+- `SKILL.md`：入口工作流、锁定骨架、槽位契约、硬约束与按需 reference 路由。
+- `references/`：UI/窗口/布局/波形/串口/架构/并发/验证/复用/资产/CAN 模式十一份规范。
 - `assets/template/py_hosttool_template/`：模式 A 黄金骨架 + 模式 B 工具台。
-- `assets/reference_projects/`：来源与提炼映射（不含源码）。
+- `assets/reference_projects/`：仅来源说明与提炼索引（不含来源工程源码）。
 - `scripts/bootstrap_project.py`：克隆骨架。
 - `scripts/validate_skill.py`：结构、基线资产、边界与生成工程四层校验。
 - `scripts/validate_version.py`：版本元数据一致性。
@@ -62,8 +68,8 @@ python scripts/bootstrap_project.py <目标目录> \
 ## 验证
 
 ~~~bash
-python scripts/validate_skill.py
-python scripts/validate_version.py
+python -B scripts/validate_skill.py
+python -B scripts/validate_version.py
 python -B -m unittest discover -s scripts/tests -v
 ~~~
 
@@ -84,7 +90,7 @@ python -B -m unittest discover -s scripts/tests -v
 ## 边界
 
 - 模式 A 的布局与交互是锁定骨架，修改必须在需求中明确说明；
-- `assets/reference_projects/` 只提供来源记录，不是业务代码库；
+- `assets/reference_projects/` 只保留来源说明与提炼索引，不保存来源工程完整源码，也不是业务代码库；
 - 协议、CRC、寄存器权限、重试策略必须来自用户 source of truth；
 - 设备日志、抓包、用户设置、凭据、构建目录、缓存、EXE/DLL 不进入仓库；
 - 静态检查、模拟 transport 与 offscreen smoke 不能替代真实设备联调。

@@ -1,6 +1,6 @@
 # {{APP_NAME}} {{APP_VERSION}}
 
-基于 py-hosttool 0.2.0 黄金骨架的 PySide6 上位机工程（布局：{{LAYOUT}}）。
+基于 py-hosttool 0.2.1 黄金骨架的 PySide6 上位机工程（布局：{{LAYOUT}}）。
 
 ## 模式 A 锁定骨架
 

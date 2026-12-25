@@ -1,6 +1,6 @@
 # 来源与提炼边界
 
-本文件记录 py-hosttool（含 0.2.0 基线及当前 `Unreleased` 增强）的设计来源、提炼映射与排除边界。
+本文件记录 py-hosttool（含 0.2.0 基线及 0.2.1 增强）的设计来源、提炼映射与排除边界；CAN 模式的通用工程机制另见 `references/can_hosttool_patterns.md`。
 自 0.2.0 起，`assets/reference_projects/` **不再保存来源工程的完整源码**，
 只保留本说明与提炼索引，避免业务协议、路径与版本被整体复制。
 
@@ -11,9 +11,11 @@
 | `lzy_hosttool` | 复杂多通道/多协议测控上位机 | 高对比浅色工业视觉语言、无边框窗口与置顶组、附着式页签、1 物理像素表格、120 周期原生波形窗、JSON 驱动遥测字段、原子配置、串口/记录/回放、防滚轮误改控件、隔离冒烟 |
 | `clg_hosttool` | 地面站串口测控上位机 | `QSplitter` 可调主分栏、工作模式位掩码前置校验、遥控 ACK 超时收敛、未采样协议定义占位表、Raw 自动封帧补算校验与定时发送、波形分组一键加载 |
 | `fpga_image_builder` | 轻量单窗体工程工具 | 单窗体智能工具台信息架构、自动识别与摘要卡、渐进式披露高级参数、后台构建线程、外部工具链异步调度、QSaveFile 配置 |
+| `can_upper_host` | CAN 多帧测控上位机 | 通用 CAN 模式 reference：协议来源核对、transport 请求生命周期、记录/回放、分层完成状态与断连恢复 |
 
-两者共享同一套视觉与窗口底座（第二者由第一者演化而来），因此本 skill 的 UI 资产可以
-收敛为一份 `theme.py + window_chrome.py`，而不是两套风格。
+前两者共享同一套视觉与窗口底座（第二者由第一者演化而来），因此本 skill 的 UI 资产可以
+收敛为一份 `theme.py + window_chrome.py`，而不是两套风格。`can_upper_host` 的通用工程模式
+沉淀在 `references/can_hosttool_patterns.md`。
 
 ## 2. 提炼映射
 
@@ -60,7 +62,7 @@
 
 ## 5. 版本与校验
 
-- 基线版本：见 `VERSION`（0.2.0）；
+- 基线版本：见 `VERSION`（0.2.1）；
 - 结构/边界/基线资产校验：`python scripts/validate_skill.py`；
 - 版本元数据校验：`python scripts/validate_version.py`；
 - 生成工程回归：`scripts/validate_skill.py` 会生成 workbench 与 toolbox 两个工程并运行

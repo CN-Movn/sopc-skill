@@ -360,7 +360,7 @@ class WorkbenchWindow(FramelessWindow):
         self._transport.sent.connect(self._on_sent)
         self._transport.error.connect(self._on_error)
         self._transport.start()
-        if not self._transport.request_open(settings):
+        if not self._transport.request_open(settings, generation=self._generation):
             self._log("ERROR", "连接命令入队失败（队列已满）")
             self._connecting = False
             self._transport.shutdown()
